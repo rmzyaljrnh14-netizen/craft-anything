@@ -4,11 +4,13 @@
   "buildCommand": "python3 -m unittest discover -s tests && python3 build_site.py",
   "outputDirectory": "dist",
   "functions": {
-    "api/chat.py": {
-      "maxDuration": 60
-    }
+    "api/chat.py": { "maxDuration": 60 },
+    "api/check.py": { "maxDuration": 60 }
   },
-  "rewrites": [{ "source": "/api", "destination": "/api/chat" }],
+  "rewrites": [
+    { "source": "/api", "destination": "/api/chat" },
+    { "source": "/check", "destination": "/api/check" }
+  ],
   "headers": [
     {
       "source": "/",

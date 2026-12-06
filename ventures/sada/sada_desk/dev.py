@@ -15,6 +15,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "api"))
+import check  # noqa: E402
 import server  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
@@ -67,6 +68,10 @@ class Handler(BaseHTTPRequestHandler):
                 body,
             )
             return
+        if path == "/check":
+            status, headers, body = self._check_page()
+            self._send(status, headers, body, head=self.command == "HEAD")
+            return
         entry = STATIC.get(path)
         if entry is None:
             self._send(404, [("Content-Length", "0")], b"")
@@ -84,6 +89,16 @@ class Handler(BaseHTTPRequestHandler):
             body,
             head=self.command == "HEAD",
         )
+
+    def _check_page(self):
+        calls = []
+
+        def start_response(status, headers):
+            calls.append((status, headers))
+
+        body = b"".join(check.app({"REQUEST_METHOD": "GET"}, start_response))
+        status = int(calls[-1][0].split()[0])
+        return status, calls[-1][1], body
 
     def do_HEAD(self):
         self.do_GET()

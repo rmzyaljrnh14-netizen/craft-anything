@@ -1,5 +1,6 @@
 """No network: the provider call is replaced, so these run anywhere."""
 
+import importlib
 import io
 import json
 import os
@@ -302,6 +303,46 @@ class LimitTests(unittest.TestCase):
         environ = {"HTTP_X_FORWARDED_FOR": long + ", 10.0.0.1"}
         self.assertEqual(server.client_of(environ), "9" * 64)
         self.assertEqual(server.client_of({}), "local")
+
+
+class CheckPageTests(unittest.TestCase):
+    # The desk is imported with only api/ on sys.path, the way Vercel loads it.
+
+    def test_probe_never_raises_and_hides_secrets(self):
+        saved = list(sys.path)
+        sys.path[:] = [str(ROOT / "api")] + [p for p in saved if p not in ("", str(ROOT))]
+        self.addCleanup(lambda: sys.path.__setitem__(slice(None), saved))
+        for name in ("check", "server", "policy", "provider"):
+            sys.modules.pop(name, None)
+        import check
+        import provider as check_provider
+        import server as check_server
+
+        check_server._buckets.clear()
+        canned = {
+            "content": [{"type": "text", "text": "pong"}],
+            "usage": {"input_tokens": 3, "output_tokens": 1},
+            "stop_reason": "end_turn",
+        }
+        saved_post = check_provider._post
+        calls = []
+
+        def fake_post(*args, **kwargs):
+            calls.append(args)
+            return canned
+
+        check_provider._post = fake_post
+        self.addCleanup(lambda: setattr(check_provider, "_post", saved_post))
+        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-ant-secret-0123456789"}, clear=True):
+            report = check._probe()
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(report["turn"], "ok", report.get("error"))
+        self.assertNotIn("sk-ant", json.dumps(report))
+        self.assertEqual(report["mode"], "live")
+        with patch.dict(os.environ, {"SADA_MOCK": "1"}, clear=True):
+            demo = check._probe()
+        self.assertEqual(demo["mode"], "demo")
+        self.assertEqual(demo["turn"], "ok")
 
 
 if __name__ == "__main__":
