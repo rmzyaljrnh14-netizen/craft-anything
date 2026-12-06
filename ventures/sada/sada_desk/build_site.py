@@ -15,6 +15,7 @@ def build(out):
         "index.html": (ROOT / "hosted/index.html").read_bytes(),
         "app.js": (ROOT / "hosted/app.js").read_bytes(),
         "screen.css": (ROOT / "hosted/screen.css").read_bytes(),
+        "check.html": (ROOT / "check.html").read_bytes(),
         "profiles.json": (
             json.dumps(
                 {

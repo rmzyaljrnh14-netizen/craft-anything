@@ -23,6 +23,7 @@ STATIC = {
     "/index.html": ("hosted/index.html", "text/html; charset=utf-8"),
     "/app.js": ("hosted/app.js", "text/javascript; charset=utf-8"),
     "/screen.css": ("hosted/screen.css", "text/css; charset=utf-8"),
+    "/check.html": ("check.html", "text/html; charset=utf-8"),
 }
 
 

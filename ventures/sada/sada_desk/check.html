@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sada desk · connection check</title>
+<style>
+  body { font: 15px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 32px; color: #14161a; }
+  h1 { font: 600 20px/1.3 system-ui, sans-serif; margin: 0 0 12px; }
+  pre { background: #f6f4ef; border: 1px solid #cfc8b8; border-radius: 10px; padding: 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
+  p { color: #565040; }
+</style>
+<h1>Sada desk · connection check</h1>
+<p>Fetches <code>/api</code> and prints the raw answer. Nothing is stored.</p>
+<pre id="out">loading…</pre>
+<script>
+(async () => {
+  const out = document.getElementById("out");
+  try {
+    const res = await fetch("/api", { headers: { Accept: "application/json" } });
+    const text = await res.text();
+    out.textContent = "HTTP " + res.status + "\n" + text;
+  } catch (error) {
+    out.textContent = "network error: " + error;
+  }
+})();
+</script>
+</html>
