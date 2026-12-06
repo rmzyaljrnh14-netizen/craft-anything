@@ -57,6 +57,7 @@ OPENAI_API_KEY=... OPENAI_BASE_URL=https://api.openai.com/v1 python3 dev.py --po
 ## واجهة الـ HTTP
 
 - `GET /api` → الملفات الشخصية والنص الصريح للحدود.
+- `GET /check` → صفحة تشخيص تنفّذ دورة واحدة عبر نفس الشيفرة، للتحقق من النشر.
 - `POST /api` → `{"profile": "default", "messages": [...], "api_key": "...", "base_url": "", "allow_base_url": false, "site_key": ""}`
   وكل الحقول ما عدا `messages` اختيارية.
   يعيد `reply` و`steering` (السياسات، الآثار المتبقية، `clean`) و`provider` و`elapsed_ms`.
@@ -68,6 +69,13 @@ OPENAI_API_KEY=... OPENAI_BASE_URL=https://api.openai.com/v1 python3 dev.py --po
 `api/chat.py` دالة WSGI واحدة على `/api` (rewrite) ومعها `api/{policy,provider,server}.py`، والواجهة من `dist` التي يبنيها `build_site.py`
 (خمسة ملفات فقط، بينها `release.json` ببصمات SHA-256). المشروع: `sada-desk`، الجذر `ventures/sada/sada_desk`،
 الإطار Other، والبناء يشغّل الاختبارات أولًا.
+
+بعد النشر تحقق من `/check`: تعرض صفحة تشخيص صغيرة نتيجة تنفيذ دورة كاملة عبر الدالة نفسها
+(النمط، وجود مفتاح على الخادم، الملفات الشخصية، ونتيجة نداء واحد) دون كشف أي مفتاح.
+
+ملاحظة عن الحماية: إذا كان مشروع Vercel محميًا بـ **Deployment Protection** (خيار SSO على مستوى الفريق)
+فسيُطلب تسجيل الدخول قبل أي صفحة، والرابط لا يصلح لغيرك. مشروع `sada-desk` خُلق بلا حماية، أما المعاينات
+التلقائية على الفروع فتأخذ إعدادات مشروعها. اختبر `/check` من متصفح متصفحٍ آخر (نافذة خاصة) قبل مشاركة الرابط.
 
 لا مفاتيح مطلوبة للنشر: الزائر يجلب مفتاحه. وإذا أردت أن يستخدم الموقع مفتاحك أنت، أضف
 `ANTHROPIC_API_KEY` أو `OPENAI_API_KEY` في **Settings → Environment Variables** وأعد النشر — ثم كل من
