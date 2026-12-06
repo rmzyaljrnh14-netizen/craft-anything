@@ -7,6 +7,14 @@ const reset = document.getElementById("reset");
 const statusEl = document.getElementById("status");
 const profilesEl = document.getElementById("profiles");
 const noteEl = document.getElementById("profile-note");
+const keyIn = document.getElementById("api-key");
+const baseIn = document.getElementById("base-url");
+const consentIn = document.getElementById("base-consent");
+const siteIn = document.getElementById("site-key");
+const bannerEl = document.getElementById("key-banner");
+const keyState = document.getElementById("key-state");
+
+const STORE = "sada.session.v1";
 
 const MAX_TURNS = 12;
 let messages = [];
@@ -19,6 +27,77 @@ function el(tag, cls, text) {
   if (text) node.textContent = text;
   return node;
 }
+
+function loadSecrets() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORE) || "{}");
+    if (saved.site_key) { siteIn.value = saved.site_key; siteIn.dataset.site = "1"; }
+    if (saved.base_url) baseIn.value = saved.base_url;
+    if (saved.consent === true) consentIn.checked = true;
+    return saved;
+  } catch { return {}; }
+}
+
+function currentSecret(field) {
+  const saved = loadSecrets();
+  return saved[field] || "";
+}
+
+function remember(partial) {
+  try {
+    const saved = loadSecrets();
+    sessionStorage.setItem(STORE, JSON.stringify({ ...saved, ...partial }));
+  } catch { /* storage may be blocked; the key then lives in memory only */ }
+}
+
+let keyValid = false;
+
+function credentials() {
+  return {
+    api_key: keyValid ? currentSecret("api_key") : "",
+    base_url: baseIn.value.trim(),
+    allow_base_url: consentIn.checked,
+    site_key: currentSecret("site_key")
+  };
+}
+
+function refreshKeyState() {
+  const hasBase = baseIn.value.trim() !== "";
+  if (hasBase && !consentIn.checked) {
+    keyState.textContent = "لن يُرسل مفتاحك إلى عنوان مخصّص قبل الموافقة أعلاه.";
+  } else if (keyValid) {
+    keyState.textContent = "المفتاح محفوظ في هذا التبويب فقط.";
+  } else if (currentSecret("site_key")) {
+    keyState.textContent = "مفتاح الموقع محفوظ؛ سيُستخدم مفتاح الخادم إن وُجد.";
+  } else {
+    keyState.textContent = "";
+  }
+}
+
+function commitKey() {
+  const value = keyIn.value.trim();
+  if (!/^[A-Za-z0-9._-]{16,300}$/.test(value)) {
+    keyValid = false;
+    if (value) keyState.textContent = "طول المفتاح أو شكله غير مقبول.";
+    remember({ api_key: "" });
+    refreshKeyState();
+    return;
+  }
+  keyValid = true;
+  remember({ api_key: value });
+  keyIn.value = "";
+  refreshKeyState();
+}
+
+keyIn.addEventListener("change", commitKey);
+keyIn.addEventListener("blur", commitKey);
+baseIn.addEventListener("change", () => { remember({ base_url: baseIn.value.trim() }); refreshKeyState(); });
+consentIn.addEventListener("change", () => { remember({ consent: consentIn.checked }); refreshKeyState(); });
+siteIn.addEventListener("change", () => {
+  const v = siteIn.value.trim();
+  remember({ site_key: /^[\x21-\x7e]{8,200}$/.test(v) ? v : "" });
+  refreshKeyState();
+});
 
 function setStatus(text) {
   statusEl.textContent = text || "";
@@ -45,6 +124,12 @@ async function loadProfiles() {
     const res = await fetch("/api", { headers: { Accept: "application/json" } });
     if (!res.ok) throw new Error();
     const data = await res.json();
+    bannerEl.textContent = data.server_key
+      ? "يبقى المفتاح على الخادم؛ لا حاجة لوضع مفتاحك. توجيه فقط."
+      : "هذا الموقع بلا مفتاح على الخادم. ضع مفتاحك أنت في الأسفل.";
+    if (data.site_key_required) {
+      bannerEl.textContent += " الموقع يطلب مفتاح موقع من المشغّل.";
+    }
     profilesEl.replaceChildren();
     for (const p of data.profiles) {
       const id = "p-" + p.key;
@@ -91,7 +176,7 @@ async function sendTurn() {
     const res = await fetch("/api", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ profile: profile, messages: messages })
+      body: JSON.stringify({ profile: profile, messages: messages, ...credentials() })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -133,4 +218,9 @@ reset.addEventListener("click", () => {
   promptBox.focus();
 });
 
+if (loadSecrets().api_key) {
+  keyValid = true;
+  keyState.textContent = "يوجد مفتاح محفوظ لهذا التبويب (لن يُعرض هنا).";
+}
 loadProfiles();
+refreshKeyState();

@@ -20,6 +20,30 @@
     <p id="profile-note" class="note" aria-live="polite"></p>
   </section>
 
+  <section class="panel" aria-labelledby="adv">
+    <h2 id="adv">المفتاح والخادم</h2>
+    <p class="note" id="key-banner">
+      يمرّ طلبك عبر خادم هذا الموقع. إن لم يضع المشغّل مفتاحًا، ضع مفتاحك أنت هنا.
+    </p>
+    <label for="api-key">مفتاح API خاص بك</label>
+    <input id="api-key" type="password" autocomplete="off" spellcheck="false"
+           placeholder="sk-ant-… أو sk-…" aria-describedby="key-help">
+    <p class="note" id="key-help">
+      يبقى في هذا التبويب فقط (<code>sessionStorage</code>)، ويُرسل إلى خادم سدّة لينوب عنك في النداء
+      ثم يُنسى. لا يُخزَّن في أي سجل.
+    </p>
+    <label for="base-url">عنوان متوافق (اختياري)</label>
+    <input id="base-url" type="url" autocomplete="off" spellcheck="false"
+           placeholder="https://api.openai.com/v1">
+    <label class="check-inline" for="base-consent">
+      <input id="base-consent" type="checkbox">
+      أوافق على إرسال المفتاح إلى العنوان الذي كتبته أعلاه
+    </label>
+    <label for="site-key">مفتاح الموقع (إن طلبه المشغّل)</label>
+    <input id="site-key" type="password" autocomplete="off" spellcheck="false">
+    <p class="note" id="key-state" aria-live="polite"></p>
+  </section>
+
   <section class="panel" aria-labelledby="talk">
     <h2 id="talk">المحادثة</h2>
     <label for="prompt">طلبك</label>

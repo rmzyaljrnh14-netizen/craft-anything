@@ -1,6 +1,7 @@
 """Minimal provider client. Standard library only; no SDK, no key ever logged."""
 
 from dataclasses import dataclass
+import hmac
 import json
 import os
 import re
@@ -34,12 +35,61 @@ class Provider:
 
 
 MOCK = Provider("mock", "mock", "", "")
+KEY_MIN, KEY_MAX = 16, 300
+KEY_RE = re.compile(r"[A-Za-z0-9._\-]{16,300}", re.ASCII)
 
 
-def pick():
-    """Choose a provider from the environment. Never guess a key."""
+def _key_from_request(request):
+    """A key supplied by the visitor. Format-checked, never echoed or logged."""
+    raw = ""
+    if isinstance(request, dict):
+        raw = request.get("api_key")
+    if not isinstance(raw, str):
+        return ""
+    raw = raw.strip()
+    if not raw:
+        return ""
+    if not KEY_RE.fullmatch(raw):
+        raise ProviderError("the supplied API key does not look valid", 400)
+    return raw
+
+
+def pick(request=None):
+    """Choose a provider. A visitor key wins; the environment is the fallback."""
     if os.environ.get("SADA_MOCK", "").strip() in ("1", "true"):
         return MOCK
+    site = os.environ.get("SADA_SITE_KEY", "").strip()
+    if site:
+        wanted = ""
+        if isinstance(request, dict):
+            wanted = request.get("site_key") or ""
+        if not isinstance(wanted, str) or not hmac.compare_digest(
+            wanted.encode(), site.encode()
+        ):
+            raise ProviderError(
+                "This desk asks for a site key. Add it under Advanced, or paste your own API key.",
+                401,
+            )
+    key = _key_from_request(request)
+    has_request = isinstance(request, dict)
+    if key:
+        base = ""
+        if has_request:
+            base = request.get("base_url") or ""
+        if isinstance(base, str) and base.strip():
+            base = base.strip().rstrip("/")
+            if not base.startswith("https://") or len(base) > 200:
+                raise ProviderError("base_url must be an https address", 400)
+            model = ""
+            if has_request:
+                model = request.get("model") or ""
+            return Provider(
+                "openai",
+                model.strip() if isinstance(model, str) and model.strip() else DEFAULT_OPENAI,
+                f"{base}/chat/completions",
+                key,
+            )
+        return Provider("anthropic", DEFAULT_ANTHROPIC, "https://api.anthropic.com/v1/messages", key)
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if key:
         model = os.environ.get("SADA_MODEL", "").strip() or DEFAULT_ANTHROPIC
@@ -55,7 +105,8 @@ def pick():
         model = os.environ.get("SADA_MODEL", "").strip() or DEFAULT_OPENAI
         return Provider("openai", model, f"{base}/chat/completions", key)
     raise ProviderError(
-        "No provider key is configured. Set ANTHROPIC_API_KEY or OPENAI_API_KEY.",
+        "No key yet. Paste your own Anthropic or OpenAI-compatible key under Advanced, "
+        "or set ANTHROPIC_API_KEY on the server.",
         503,
     )
 

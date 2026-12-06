@@ -10,10 +10,12 @@ import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
+import os
 from pathlib import Path
 import sys
 
-import server
+sys.path.insert(0, str(Path(__file__).resolve().parent / "api"))
+import server  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 STATIC = {
@@ -47,6 +49,10 @@ class Handler(BaseHTTPRequestHandler):
                     "schema": 1,
                     "profiles": server.profiles_for_ui(),
                     "disclosure": server.DISCLOSURE,
+                    "server_key": bool(
+                        os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("OPENAI_API_KEY")
+                    ),
+                    "site_key_required": bool(os.environ.get("SADA_SITE_KEY")),
                 },
                 ensure_ascii=False,
             ).encode()
@@ -92,6 +98,8 @@ class Handler(BaseHTTPRequestHandler):
             "CONTENT_TYPE": self.headers.get("Content-Type", ""),
             "HTTP_ORIGIN": self.headers.get("Origin", ""),
             "HTTP_HOST": self.headers.get("Host", ""),
+            "REMOTE_ADDR": self.client_address[0],
+            "HTTP_X_FORWARDED_FOR": self.headers.get("X-Forwarded-For", ""),
             "wsgi.input": io.BytesIO(self.rfile.read(int(self.headers.get("Content-Length") or 0))),
         }
         if not server._same_origin(environ):
@@ -102,7 +110,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self._send(400, [("Content-Length", "0")], b"")
             return
-        status, data, extra = server.respond(payload)
+        status, data, extra = server.respond(payload, client=server.client_of(environ))
         status, headers, body = server.encode(status, data, extra)
         self._send(status, headers, body)
 

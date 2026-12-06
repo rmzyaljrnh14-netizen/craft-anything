@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "api"))
 
 import policy  # noqa: E402
 import provider  # noqa: E402
@@ -207,6 +207,89 @@ class FunctionTests(unittest.TestCase):
             environ(origin="https://evil.example", body={"messages": [{"role": "user", "content": "x"}]})
         )
         self.assertTrue(status.startswith("403"))
+
+class KeyTests(unittest.TestCase):
+    def test_supplied_key_is_format_checked(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(provider.ProviderError) as caught:
+                provider.pick({"api_key": "short"})
+            self.assertEqual(caught.exception.status, 400)
+            empty = provider.pick  # noqa: F841
+            with self.assertRaises(provider.ProviderError) as caught:
+                provider.pick({"api_key": "   "})
+            self.assertEqual(caught.exception.status, 503)
+
+    def test_supplied_key_selects_anthropic(self):
+        with patch.dict(os.environ, {}, clear=True):
+            chosen = provider.pick({"api_key": "sk-ant-test-0123456789"})
+        self.assertEqual(chosen.name, "anthropic")
+        self.assertEqual(chosen.model, provider.DEFAULT_ANTHROPIC)
+
+    def test_custom_base_url_needs_https_and_consent(self):
+        key = "sk-test-0123456789abcd"
+        with patch.dict(os.environ, {}, clear=True):
+            for bad in ("http://evil.example/v1", "https://" + "a" * 300):
+                with self.subTest(bad=bad):
+                    with self.assertRaises(provider.ProviderError) as caught:
+                        provider.pick({"api_key": key, "base_url": bad})
+                    self.assertEqual(caught.exception.status, 400)
+            chosen = provider.pick({"api_key": key, "base_url": "https://llm.example/v1", "model": "m-1"})
+        self.assertEqual(chosen.endpoint, "https://llm.example/v1/chat/completions")
+        self.assertEqual(chosen.model, "m-1")
+
+    def test_consent_is_enforced_before_any_call(self):
+        with patch.dict(os.environ, {"SADA_MOCK": "1"}, clear=True):
+            status, data, _ = server.respond(
+                {
+                    "messages": [{"role": "user", "content": "x"}],
+                    "api_key": "sk-test-0123456789abcd",
+                    "base_url": "https://llm.example/v1",
+                }
+            )
+        self.assertEqual(status, 400)
+        self.assertIn("allow_base_url", data["error"])
+
+    def test_site_key_guard(self):
+        env = {"SADA_SITE_KEY": "team-secret-1"}
+        with patch.dict(os.environ, env, clear=True):
+            with self.assertRaises(provider.ProviderError) as caught:
+                provider.pick({"messages": []})
+            self.assertEqual(caught.exception.status, 401)
+            with self.assertRaises(provider.ProviderError):
+                provider.pick({"site_key": "guess"})
+            chosen = provider.pick({"site_key": "team-secret-1", "api_key": "sk-test-0123456789abcd"})
+        self.assertEqual(chosen.name, "anthropic")
+
+    def test_no_key_hint_never_contains_secret(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(provider.ProviderError) as caught:
+                provider.pick({})
+        self.assertNotIn("sk-", str(caught.exception))
+
+
+class LimitTests(unittest.TestCase):
+    def setUp(self):
+        server._buckets.clear()
+        self.env = patch.dict(os.environ, {"SADA_MOCK": "1"}, clear=True)
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.addCleanup(server._buckets.clear)
+
+    def test_window_blocks_then_recovers(self):
+        payload = {"messages": [{"role": "user", "content": "x"}]}
+        for _ in range(server.WINDOW_TURNS):
+            self.assertEqual(server.respond(payload, client="1.2.3.4")[0], 200)
+        status, data, extra = server.respond(payload, client="1.2.3.4")
+        self.assertEqual(status, 429)
+        self.assertIn("Retry-After", extra)
+        self.assertIn("try again", data["error"])
+        self.assertEqual(server.respond(payload, client="5.6.7.8")[0], 200)
+
+    def test_client_identifier_is_bounded(self):
+        long = "9" * 500
+        environ = {"HTTP_X_FORWARDED_FOR": long + ", 10.0.0.1"}
+        self.assertEqual(server.client_of(environ), "9" * 64)
+        self.assertEqual(server.client_of({}), "local")
 
 
 if __name__ == "__main__":

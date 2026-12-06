@@ -56,6 +56,34 @@ legend { color: #565040; font-size: .85rem; padding-inline: 4px; }
 .choice label { cursor: pointer; padding: 2px 6px; border-radius: 6px; }
 .choice input:checked + label { background: var(--soft); font-weight: 600; }
 
+input[type="password"], input[type="url"] {
+  width: 100%;
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fdfcf9;
+  margin-bottom: 10px;
+}
+
+label[for="api-key"], label[for="base-url"], label[for="site-key"] {
+  display: block;
+  font-size: .88rem;
+  color: #565040;
+  margin-bottom: 4px;
+}
+
+.check-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .9rem;
+  margin: 4px 0 12px;
+  cursor: pointer;
+}
+
+code { background: var(--soft); border-radius: 4px; padding: 0 4px; font-size: .85em; }
+
 label[for="prompt"] { display: block; font-size: .9rem; color: #565040; margin-bottom: 6px; }
 
 textarea {

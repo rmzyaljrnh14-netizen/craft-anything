@@ -73,7 +73,7 @@ def build(out):
 def _profiles():
     import sys
 
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(ROOT / "api"))
     import policy
 
     return [
@@ -85,7 +85,7 @@ def _profiles():
 def _disclosure():
     import sys
 
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(ROOT / "api"))
     import server
 
     return server.DISCLOSURE

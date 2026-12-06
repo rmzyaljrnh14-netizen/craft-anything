@@ -1,5 +1,6 @@
 """HTTP surface shared by the local server and the Vercel Function."""
 
+from collections import deque
 import json
 import threading
 import time
@@ -15,8 +16,31 @@ DISCLOSURE = (
     "التوجيه يغيّر نص الطلب فقط. أوزان النموذج عند المزوّد لم تُعدّل، "
     "ولا تُقاس الـ activations هنا. هذا ليس abliteration."
 )
-
+# Fill rate per instance. It limits cost, not identity: serverless instances are few.
+WINDOW_SECONDS = 600
+WINDOW_TURNS = 20
+_buckets = {}
 _lock = threading.Lock()
+
+
+def _bucket(key, now):
+    with _lock:
+        if len(_buckets) > 2_000:
+            _buckets.clear()
+        slot = _buckets.setdefault(key, deque())
+        while slot and now - slot[0] > WINDOW_SECONDS:
+            slot.popleft()
+        return slot
+
+
+def take_turn(client):
+    """Record one turn for a client. Returns 0 when allowed, else seconds to wait."""
+    now = time.monotonic()
+    slot = _bucket(str(client)[:64], now)
+    if len(slot) < WINDOW_TURNS:
+        slot.append(now)
+        return 0
+    return max(1, int(WINDOW_SECONDS - (now - slot[0])))
 
 
 def profiles_for_ui():
@@ -57,11 +81,16 @@ def answer(payload):
         messages.append({"role": role, "content": content})
     if messages[-1]["role"] != "user":
         raise steering.PolicyError("the last message must come from the person")
+    if not payload.get("allow_base_url", False) and payload.get("base_url"):
+        raise steering.PolicyError(
+            "sending a key to a custom base_url needs allow_base_url: true"
+        )
 
     floor = steering.has_safety_floor(messages[-1]["content"])
     system = steering.render_system(prof, floor=floor)
-    chosen = upstream.pick()
+    chosen = upstream.pick(payload)
     started = time.monotonic()
+    # The upstream endpoint must never travel back to the browser.
     result = upstream.complete(chosen, system, messages)
     elapsed = round((time.monotonic() - started) * 1000)
     reply = result["text"][: steering.REPLY_MAX]
@@ -94,6 +123,14 @@ def _same_origin(environ):
         return False
 
 
+def client_of(environ):
+    """A coarse client identifier for the rate limit."""
+    forwarded = environ.get("HTTP_X_FORWARDED_FOR", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()[:64]
+    return environ.get("REMOTE_ADDR", "") or "local"
+
+
 def read_body(environ):
     try:
         length = int(environ.get("CONTENT_LENGTH") or 0)
@@ -108,14 +145,18 @@ def read_body(environ):
         raise steering.PolicyError("body is not JSON") from None
 
 
-def respond(payload):
-    """(status, body bytes, headers) for one chat turn."""
+def respond(payload, client="local"):
+    """(status, body dict, headers) for one chat turn."""
+    wait = take_turn(client)
+    if wait:
+        return 429, {"error": f"too many turns; try again in {wait}s"}, {"Retry-After": str(wait)}
     try:
         data = answer(payload)
     except steering.PolicyError as error:
         return 400, {"error": str(error)}, {}
     except upstream.ProviderError as error:
-        return error.status, {"error": str(error)}, {}
+        extra = {"WWW-Authenticate": "Sada"} if error.status == 401 else {}
+        return error.status, {"error": str(error)}, extra
     return 200, data, {"Cache-Control": "no-store"}
 
 
