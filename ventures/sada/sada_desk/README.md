@@ -77,6 +77,7 @@ OPENAI_API_KEY=... OPENAI_BASE_URL=https://api.openai.com/v1 python3 dev.py --po
 
 ```sh
 python3 -m unittest discover -s tests
+SADA_MOCK=1 python3 -m unittest discover -s tests   # نفس الاختبارات في الوضع التجريبي
 python3 build_site.py
 ```
 

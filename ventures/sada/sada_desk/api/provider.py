@@ -155,14 +155,15 @@ def _mock(messages, system):
 
 def complete(provider, system, messages):
     """Send one turn. ``messages`` is a list of {"role", "content"} dicts."""
-    if os.environ.get("SADA_MOCK", "").strip() in ("1", "true"):
+    # Shape checks run before anything else, in every mode.
+    turns = [m for m in messages if m.get("role") in ("user", "assistant")][-HISTORY_TURNS:]
+    if not turns or turns[-1].get("role") != "user":
+        raise ProviderError("the last message must come from the person", 400)
+    if provider.name == "mock":
         return _mock(messages, system)
     model = _clean_model(provider.model)
     if not model:
         raise ProviderError("configured model name is not valid", 500)
-    turns = [m for m in messages if m.get("role") in ("user", "assistant")][-HISTORY_TURNS:]
-    if not turns or turns[-1].get("role") != "user":
-        raise ProviderError("the last message must come from the person", 400)
 
     if provider.name == "anthropic":
         data = _post(
