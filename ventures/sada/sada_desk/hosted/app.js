@@ -124,9 +124,12 @@ async function loadProfiles() {
     const res = await fetch("/api", { headers: { Accept: "application/json" } });
     if (!res.ok) throw new Error();
     const data = await res.json();
-    bannerEl.textContent = data.server_key
-      ? "يبقى المفتاح على الخادم؛ لا حاجة لوضع مفتاحك. توجيه فقط."
-      : "هذا الموقع بلا مفتاح على الخادم. ضع مفتاحك أنت في الأسفل.";
+    document.body.dataset.mode = data.server_mode ? "demo" : "live";
+    bannerEl.textContent = data.server_mode
+      ? "هذه نسخة تجريبية: الردود ثابتة لفحص المسار فقط. ضع مفتاحك أنت لتجربة حقيقية."
+      : data.server_key
+        ? "يبقى المفتاح على الخادم؛ لا حاجة لوضع مفتاحك. توجيه فقط."
+        : "هذا الموقع بلا مفتاح على الخادم. ضع مفتاحك أنت في الأسفل.";
     if (data.site_key_required) {
       bannerEl.textContent += " الموقع يطلب مفتاح موقع من المشغّل.";
     }

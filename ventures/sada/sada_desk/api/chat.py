@@ -1,14 +1,29 @@
-"""Vercel WSGI Function: /api  (POST a chat turn, GET the profile list)."""
+"""Vercel WSGI Function: /api  (POST a chat turn, GET the profile list).
 
-import json
+Everything it imports lives next to this file, because Vercel bundles only the
+function directory (``api/``) with its siblings. The tests import this module
+from a clean ``sys.path`` to keep that property true.
+"""
+
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
 
 import server  # noqa: E402
 
-REASONS = {200: "OK", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 405: "Method Not Allowed", 429: "Too Many Requests", 502: "Bad Gateway", 504: "Gateway Timeout"}
+REASONS = {
+    200: "OK",
+    400: "Bad Request",
+    401: "Unauthorized",
+    403: "Forbidden",
+    405: "Method Not Allowed",
+    429: "Too Many Requests",
+    502: "Bad Gateway",
+    504: "Gateway Timeout",
+}
 
 
 def _finish(start_response, status, data, extra=None):
@@ -32,6 +47,7 @@ def app(environ, start_response):
                 "server_key": bool(
                     os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("OPENAI_API_KEY")
                 ),
+                "server_mode": os.environ.get("SADA_MOCK", "").strip() in ("1", "true"),
                 "site_key_required": bool(os.environ.get("SADA_SITE_KEY")),
             },
             {"Cache-Control": "public, max-age=0, must-revalidate"},

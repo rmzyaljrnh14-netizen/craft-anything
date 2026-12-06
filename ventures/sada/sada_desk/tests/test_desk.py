@@ -165,8 +165,20 @@ class ServerTests(unittest.TestCase):
 
 
 class FunctionTests(unittest.TestCase):
+    """Run the function the way Vercel does: only the api/ folder on sys.path."""
+
     def setUp(self):
-        from api import chat
+        import importlib
+
+        saved = list(sys.path)
+        sys.path[:] = [str(ROOT / "api")] + [
+            p for p in saved if p not in ("", str(ROOT))
+        ]
+        for name in ("chat", "server", "policy", "provider"):
+            sys.modules.pop(name, None)
+        self.addCleanup(lambda: (sys.path.__setitem__(slice(None), saved),
+                                 [sys.modules.pop(n, None) for n in ("chat", "server", "policy", "provider")]))
+        chat = importlib.import_module("chat")
 
         self.chat = chat
         self.calls = []
