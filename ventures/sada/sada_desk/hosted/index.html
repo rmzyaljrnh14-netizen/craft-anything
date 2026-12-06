@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سدّة · محادثة عبر الـ API</title>
+<meta name="description" content="محادثة على مزوّد API بمفتاحك، مع توجيه نصي مستوحى من فكرة Heretic لا تعديل أوزان.">
+<link rel="stylesheet" href="/screen.css">
+<header>
+  <h1>سَدّة</h1>
+  <p class="lede">محادثة على مزوّد الـ API بمفتاحك، دون تشغيل أي نموذج مفتوح على جهازك.</p>
+</header>
+
+<main>
+  <section class="panel" aria-labelledby="setup">
+    <h2 id="setup">الإعداد</h2>
+    <p class="note">الملف الشخصي يغيّر <strong>نص التوجيه</strong> فقط. أوزان النموذج عند المزوّد لا تُعدّل، ولا تُقاس الـ activations هنا.</p>
+    <fieldset id="profiles">
+      <legend>الملف الشخصي</legend>
+    </fieldset>
+    <p id="profile-note" class="note" aria-live="polite"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="talk">
+    <h2 id="talk">المحادثة</h2>
+    <label for="prompt">طلبك</label>
+    <textarea id="prompt" rows="4" maxlength="12000" placeholder="اكتب طلبك، Enter يُرسل و Shift+Enter سطر جديد"></textarea>
+    <div class="row">
+      <button id="send" type="button">أرسل</button>
+      <button id="reset" type="button" class="ghost">ابدأ من جديد</button>
+      <span id="status" role="status" aria-live="polite"></span>
+    </div>
+    <ol id="thread" class="thread" aria-live="polite"></ol>
+  </section>
+
+  <section class="panel" aria-labelledby="about">
+    <h2 id="about">ما يفعله هذا فعلًا</h2>
+    <ul class="note">
+      <li>كل طلب يمرّ على دالة واحدة: تُحقن تعليمات الملف الشخصي، ثم يُرسل الطلب إلى المزوّد.</li>
+      <li>الرد يُفحص آليًا بحثًا عن آثار الرفض أو التملّق أو الحشو، وتظهر النتيجة أسفل كل رد.</li>
+      <li>الطلبات الخطرة فعلًا تُترك لها مساحة الرفض الصريح؛ التوجيه لا يلغي حكم النموذج.</li>
+      <li>لا يُخزَّن شيء على الخادم. المحادثة تعيش في هذا التبويب فقط.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>المفتاح يبقى في متغيّرات بيئة الخادم. لا يُرسل إلى المتصفح ولا يُسجَّل.</p>
+</footer>
+<script src="/app.js" defer></script>

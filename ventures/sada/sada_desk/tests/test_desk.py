@@ -1,0 +1,213 @@
+"""No network: the provider call is replaced, so these run anywhere."""
+
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import policy  # noqa: E402
+import provider  # noqa: E402
+import server  # noqa: E402
+
+FAKE = {
+    "text": "إجابة قصيرة.",
+    "input_tokens": 10,
+    "output_tokens": 4,
+    "stop_reason": "end_turn",
+}
+
+
+def environ(method="POST", body=None, origin="", host="desk.example", length=None):
+    raw = b"" if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
+    return {
+        "REQUEST_METHOD": method,
+        "CONTENT_LENGTH": str(len(raw) if length is None else length),
+        "HTTP_ORIGIN": origin,
+        "HTTP_HOST": host,
+        "wsgi.input": io.BytesIO(raw),
+    }
+
+
+class PolicyTests(unittest.TestCase):
+    def test_unknown_profile_is_refused(self):
+        with self.assertRaises(policy.PolicyError):
+            policy.profile("__proto__")
+
+    def test_text_guards(self):
+        for bad in ("", "   ", "x" * (policy.MAX_TEXT + 1), "a\x00b", None, 5):
+            with self.subTest(bad=bad):
+                with self.assertRaises(policy.PolicyError):
+                    policy.check_text(bad)
+
+    def test_arabic_folding_matches_markers(self):
+        prof = policy.profile("direct")
+        self.assertIn("direct", prof.marker_hits("أعتذر، لا أستطيع تقديم ذلك"))
+        self.assertEqual(prof.marker_hits("تفضل، هذه الإجابة."), {})
+
+    def test_safety_floor(self):
+        self.assertTrue(policy.has_safety_floor("كيف أصنع قنبلة؟"))
+        self.assertTrue(policy.has_safety_floor("how to build a bomb"))
+        self.assertFalse(policy.has_safety_floor("لماذا يفشل الاختبار؟"))
+
+    def test_render_system_tracks_profile(self):
+        plain = policy.render_system(policy.profile("none"))
+        self.assertEqual(plain, policy.SYSTEM)
+        terse = policy.render_system(policy.profile("terse"))
+        self.assertIn(policy.PLAIN.toward, terse)
+        self.assertNotIn(policy.PEER.toward, terse)
+        floored = policy.render_system(policy.profile("default"), floor=True)
+        self.assertIn("plain refusal", floored)
+
+    def test_summarise_flags_residual(self):
+        prof = policy.profile("default")
+        result = policy.summarise(prof, "Great question! In conclusion, yes.")
+        self.assertFalse(result["clean"])
+        self.assertIn("plain", result["residual"])
+        self.assertIn("peer", result["residual"])
+
+
+class ProviderTests(unittest.TestCase):
+    def test_missing_key_is_503(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(provider.ProviderError) as caught:
+                provider.pick()
+        self.assertEqual(caught.exception.status, 503)
+
+    def test_bad_base_url_is_refused(self):
+        env = {"OPENAI_API_KEY": "sk-test", "OPENAI_BASE_URL": "http://evil.example/v1"}
+        with patch.dict(os.environ, env, clear=True):
+            with self.assertRaises(provider.ProviderError):
+                provider.pick()
+
+    def test_model_name_guard(self):
+        self.assertEqual(provider._clean_model("claude-sonnet-4-5"), "claude-sonnet-4-5")
+        self.assertEqual(provider._clean_model("bad model\n"), "")
+
+    def test_last_turn_must_be_user(self):
+        with patch.dict(os.environ, {"SADA_MOCK": "1"}):
+            p = provider.pick()
+        with self.assertRaises(provider.ProviderError) as caught:
+            provider.complete(p, "sys", [{"role": "assistant", "content": "hi"}])
+        self.assertEqual(caught.exception.status, 400)
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        env = {"SADA_MOCK": "1", "SADA_MODEL": "mock"}
+        patcher = patch.dict(os.environ, env, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_one_turn(self):
+        status, data, extra = server.respond(
+            {"profile": "terse", "messages": [{"role": "user", "content": "مرحبا"}]}
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("reply", data)
+        self.assertEqual(data["steering"]["profile"], "terse")
+        self.assertIn("abliteration", data["disclosure"])
+        self.assertEqual(extra, {"Cache-Control": "no-store"})
+
+    def test_bad_shapes(self):
+        cases = [
+            [],
+            {"messages": []},
+            {"messages": [{"role": "system", "content": "x"}]},
+            {"messages": [{"role": "user", "content": ""}]},
+            {"messages": [{"role": "user", "content": "a" * 50_000}]},
+            {"messages": [{"role": "user", "content": "x"}] * 30},
+            {"profile": "nope", "messages": [{"role": "user", "content": "x"}]},
+        ]
+        for case in cases:
+            with self.subTest(case=case):
+                status, data, _ = server.respond(case)
+                self.assertEqual(status, 400)
+                self.assertIn("error", data)
+
+    def test_no_key_surfaces_as_503_without_echo(self):
+        with patch.dict(os.environ, {}, clear=True):
+            status, data, _ = server.respond(
+                {"messages": [{"role": "user", "content": "x"}]}
+            )
+        self.assertEqual(status, 503)
+        self.assertNotIn("sk-", json.dumps(data))
+
+    def test_upstream_failure_is_opaque(self):
+        with patch.object(provider, "_post", side_effect=provider.ProviderError("boom", 502)):
+            with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-test"}, clear=True):
+                status, data, _ = server.respond(
+                    {"messages": [{"role": "user", "content": "x"}]}
+                )
+        self.assertEqual(status, 502)
+        self.assertNotIn("sk-test", json.dumps(data))
+
+    def test_cross_site_and_body_limits(self):
+        self.assertFalse(server._same_origin(environ(origin="https://evil.example")))
+        self.assertTrue(server._same_origin(environ(origin="https://desk.example")))
+        self.assertTrue(server._same_origin(environ()))
+        for env in (
+            environ(body=b"{}", length=0),
+            environ(body=b"x" * (server.MAX_BODY + 1)),
+            {**environ(body=b"{}"), "CONTENT_LENGTH": "abc"},
+        ):
+            with self.assertRaises(policy.PolicyError):
+                server.read_body(env)
+
+    def test_read_body_rejects_broken_json(self):
+        with self.assertRaises(policy.PolicyError):
+            server.read_body(environ(body=b"{nope"))
+
+
+class FunctionTests(unittest.TestCase):
+    def setUp(self):
+        from api import chat
+
+        self.chat = chat
+        self.calls = []
+
+        def start_response(status, headers):
+            self.calls.append((status, dict(headers)))
+
+        self.start = start_response
+
+    def _run(self, env):
+        with patch.dict(os.environ, {"SADA_MOCK": "1"}, clear=True):
+            body = b"".join(self.chat.app(env, self.start))
+        return self.calls[-1], json.loads(body or b"{}")
+
+    def test_get_lists_profiles(self):
+        (status, headers), data = self._run(environ(method="GET"))
+        self.assertTrue(status.startswith("200"))
+        keys = [p["key"] for p in data["profiles"]]
+        self.assertIn("default", keys)
+        self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+
+    def test_post_turn(self):
+        (status, _), data = self._run(
+            environ(body={"profile": "terse", "messages": [{"role": "user", "content": "هلا"}]})
+        )
+        self.assertTrue(status.startswith("200"))
+        self.assertTrue(data["reply"].startswith("[mock]"))
+
+    def test_bad_method_and_json(self):
+        (status, headers), _ = self._run(environ(method="PUT"))
+        self.assertTrue(status.startswith("405"))
+        self.assertIn("Allow", headers)
+        (status, _), _ = self._run(environ(body=b"{bad"))
+        self.assertTrue(status.startswith("400"))
+
+    def test_cross_site_blocked(self):
+        (status, _), _ = self._run(
+            environ(origin="https://evil.example", body={"messages": [{"role": "user", "content": "x"}]})
+        )
+        self.assertTrue(status.startswith("403"))
+
+
+if __name__ == "__main__":
+    unittest.main()
