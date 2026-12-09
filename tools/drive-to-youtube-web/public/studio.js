@@ -774,6 +774,35 @@
     addLog(`✨ تم تحسين إعدادات خوارزمية يوتيوب للفيديو: ${meta.title}`, 'success');
   }
 
+  function getPublishPreflight(video, meta) {
+    const blockers = [];
+    const suggestions = [];
+    const title = String(meta.title || '').trim();
+    const description = String(meta.description || '').trim();
+    const hashtags = description.match(/#[^\s#]+/g) || [];
+    const tagsLength = String(meta.tags || '').length;
+
+    if (!title) blockers.push('أضف عنواناً قبل بدء الرفع.');
+    if (title.length > 100) blockers.push(`العنوان ${title.length} حرفاً؛ الحد الأقصى 100.`);
+    if (description.length > 5000) blockers.push(`الوصف ${description.length} حرفاً؛ الحد الأقصى 5,000.`);
+    if (meta.publishAt) {
+      const scheduledAt = new Date(meta.publishAt).getTime();
+      if (!Number.isFinite(scheduledAt)) blockers.push('وقت الجدولة غير صالح.');
+      else if (scheduledAt <= Date.now() + 60000) blockers.push('اختر موعداً بعد دقيقة على الأقل من الآن.');
+    }
+
+    if (title.length > 0 && title.length < 25) suggestions.push('جرّب عنواناً أوضح يشرح الفكرة بسرعة؛ طول العنوان اقتراح تحريري وليس شرطاً من YouTube.');
+    if (!video.isShort && !/\b0?0:00\b/.test(description)) suggestions.push('أضف فصولاً زمنية حقيقية لتسهيل التنقل داخل الفيديو الطويل.');
+    if (!video.isShort && !getSelectedThumbnail(video, meta)) suggestions.push('اختر صورة مصغّرة واضحة ومقروءة على شاشة الهاتف.');
+    if (hashtags.length === 0) suggestions.push('يمكن إضافة هاشتاق واحد أو اثنين مرتبطين فعلاً بمحتوى الحلقة.');
+    if (hashtags.length > 3) suggestions.push('قلّل الهاشتاقات إلى ثلاثة أو أقل لتجنّب تشتيت الوصف.');
+    if (tagsLength > 450) suggestions.push('راجع طول الوسوم؛ YouTube يضع حداً إجمالياً للوسوم وقد تُختصر الزائدة.');
+    const hasSubtitles = Boolean((video.allSubtitles && video.allSubtitles.length) || video.matchingSubtitle);
+    if (!video.isShort && !hasSubtitles) suggestions.push('أضف ملف ترجمة مطابقاً للحلقة لتحسين إمكانية الوصول.');
+    if (!/اشترك|شاركونا|اكتبوا|رأيكم|comment|subscribe/i.test(description)) suggestions.push('أضف دعوة طبيعية للتفاعل أو مشاهدة الحلقة التالية، من دون حشو.');
+    return { blockers, suggestions };
+  }
+
   function updateOverview() {
     const total = state.videos.length;
     const published = state.videos.filter((v) => {
@@ -875,7 +904,7 @@
           : `<span class="badge badge-long">🎬 فيديو طويل${v.durationSec ? ` • ${formatDuration(v.durationSec)}` : ''}${v.height ? ` • ${v.height}p` : ''}</span>`;
 
         const thumbBadge = activeThumb
-          ? `<span class="badge badge-thumb">🖼️ ${allThumbs.length > 1 ? `${allThumbs.length} صور A/B — المختارة: ` : 'صورة مصغرة: '}${escapeHtml(activeThumb.name)}</span>`
+          ? `<span class="badge badge-thumb">🖼️ ${allThumbs.length > 1 ? `${allThumbs.length} خيارات صورة — المختارة: ` : 'صورة مصغرة: '}${escapeHtml(activeThumb.name)}</span>`
           : '';
         const subBadge = allSubs.length
           ? `<span class="badge badge-sub">💬 ترجمة (${allSubs.map((s) => (s.language || 'ar').toUpperCase()).join(' + ')})</span>`
@@ -888,9 +917,20 @@
           : '';
 
         const algo = computeClientAlgoScore(v, meta);
+        const preflight = getPublishPreflight(v, meta);
+        const preflightHtml = `
+          <section class="publish-preflight full" aria-label="فحص ما قبل الرفع">
+            <div class="preflight-heading">
+              <strong>🛡️ فحص ما قبل الرفع</strong>
+              <span>${preflight.blockers.length ? 'يحتاج تصحيحاً' : 'لا توجد موانع تقنية ظاهرة'}</span>
+            </div>
+            <p class="preflight-disclaimer">اقتراحات عملية للمراجعة فقط؛ لا تتنبأ بعدد المشاهدات ولا تضمن الانتشار.</p>
+            ${preflight.blockers.length ? `<ul class="preflight-list blocker-list">${preflight.blockers.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}
+            ${preflight.suggestions.length ? `<ul class="preflight-list suggestion-list">${preflight.suggestions.slice(0, 5).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : '<p class="preflight-clear">✓ بيانات النشر الأساسية ضمن الحدود المعروفة.</p>'}
+          </section>`;
         const algoBadgeClass =
           algo.score >= 85 ? 'badge-algo-high' : algo.score >= 65 ? 'badge-algo-mid' : 'badge-algo-low';
-        const algoBadge = `<span class="badge ${algoBadgeClass}">📈 الخوارزمية: ${algo.score}/100</span>`;
+        const algoBadge = `<span class="badge ${algoBadgeClass}" title="مؤشر اكتمال تحريري تقديري، وليس توقعاً للمشاهدات">🧭 جاهزية المحتوى: ${algo.score}/100</span>`;
 
         const packAltTitles = v.extractedMeta && Array.isArray(v.extractedMeta.alternativeTitles)
           ? v.extractedMeta.alternativeTitles
@@ -899,7 +939,7 @@
         const combinedTitles = Array.from(new Set([...packAltTitles, ...viralIdeas])).slice(0, 6);
         const altTitlesHtml = combinedTitles.length
           ? `<div class="alt-titles-row">
-              <span class="muted small" style="width:100%;">💡 اقتراحات عناوين وبدائل A/B (اضغط لتطبيق العنوان فوراً):</span>
+              <span class="muted small" style="width:100%;">💡 اقتراحات وبدائل للعناوين (اضغط لتطبيق العنوان فوراً):</span>
               ${combinedTitles
                 .map(
                   (alt) =>
@@ -911,7 +951,7 @@
 
         const thumbPickerHtml = allThumbs.length > 1
           ? `<div class="field full">
-              <label>🖼️ تبديل الصورة المصغرة الأساسية قبل الرفع (تم اكتشاف ${allThumbs.length} نسخ A/B في المجلد):</label>
+              <label>🖼️ اختر صورة مصغّرة واحدة قبل الرفع (هذه مقارنة يدوية وليست تجربة A/B أصلية من YouTube):</label>
               <div class="thumb-ab-picker">
                 ${allThumbs
                   .map(
@@ -984,6 +1024,7 @@
           ? `
           <div class="meta-editor" data-editor-for="${escapeHtml(v.id)}">
             ${ytPreviewHtml}
+            ${preflightHtml}
             ${algoChecksHtml}
             ${thumbPickerHtml}
             <div class="field full">
@@ -1078,6 +1119,13 @@
 
   async function publishSingleVideo(video) {
     const meta = getVideoMeta(video);
+    const preflight = getPublishPreflight(video, meta);
+    if (preflight.blockers.length) {
+      const message = `لم يبدأ الرفع: ${preflight.blockers.join(' ')}`;
+      showAlert(message, 'error');
+      addLog(message, 'error');
+      return false;
+    }
     const chunkSizeMb = Number(el.chunkSizeSelect.value || 4);
 
     state.uploadStatus[video.id] = {

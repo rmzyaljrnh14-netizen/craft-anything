@@ -140,6 +140,11 @@ test('HTTP server serves RTL UI, health defaults, OAuth config, and OAuth redire
     assert.ok(html.includes('id="metricTotal"'));
     assert.ok(html.includes('id="videoSearchInput"'));
     assert.ok(html.includes('id="videoFilterSelect"'));
+    const studioResp = await fetch(`${baseUrl}/studio.js`);
+    assert.equal(studioResp.status, 200);
+    const studioScript = await studioResp.text();
+    assert.ok(studioScript.includes('function getPublishPreflight'));
+    assert.ok(studioScript.includes('لم يبدأ الرفع'));
 
     // 2. Health endpoint
     const healthResp = await fetch(`${baseUrl}/api/health`);
