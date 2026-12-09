@@ -137,6 +137,9 @@ test('HTTP server serves RTL UI, health defaults, OAuth config, and OAuth redire
     const html = await htmlResp.text();
     assert.ok(html.includes('dir="rtl"'));
     assert.ok(html.includes('Drive2Tube Studio'));
+    assert.ok(html.includes('id="metricTotal"'));
+    assert.ok(html.includes('id="videoSearchInput"'));
+    assert.ok(html.includes('id="videoFilterSelect"'));
 
     // 2. Health endpoint
     const healthResp = await fetch(`${baseUrl}/api/health`);

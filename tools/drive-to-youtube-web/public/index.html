@@ -128,6 +128,21 @@
       </div>
     </section>
 
+    <!-- At-a-glance publishing overview -->
+    <section class="overview-strip" aria-label="ملخص النشر">
+      <div class="overview-intro">
+        <span class="eyebrow">مساحة النشر</span>
+        <h2>كل محتواك… من Drive إلى جمهورك</h2>
+        <p>تابع الجاهز للنشر، راجع إعدادات كل فيديو، وابدأ حملتك من مكان واحد.</p>
+      </div>
+      <div class="overview-metrics">
+        <div class="metric-card"><span class="metric-icon">🎞️</span><div><strong id="metricTotal">0</strong><span>فيديو في المجلد</span></div></div>
+        <div class="metric-card"><span class="metric-icon metric-ready">🚀</span><div><strong id="metricReady">0</strong><span>جاهز للمراجعة</span></div></div>
+        <div class="metric-card"><span class="metric-icon metric-short">⚡</span><div><strong id="metricShorts">0</strong><span>Shorts</span></div></div>
+        <div class="metric-card"><span class="metric-icon metric-published">✓</span><div><strong id="metricPublished">0</strong><span>تم نشره</span></div></div>
+      </div>
+    </section>
+
     <!-- Main Studio Dashboard -->
     <main class="studio-grid">
       <!-- Right Main Column: Drive Videos Queue -->
@@ -157,6 +172,24 @@
               <button id="loadCustomFolderBtn" class="btn btn-secondary btn-xs" type="button" disabled>فتح المجلد</button>
             </div>
             <div id="subfoldersRow" class="subfolders-row hidden"></div>
+          </div>
+
+          <!-- Search and quick filters -->
+          <div class="queue-toolbar">
+            <label class="queue-search" for="videoSearchInput">
+              <span aria-hidden="true">⌕</span>
+              <input id="videoSearchInput" type="search" placeholder="ابحث بالعنوان أو اسم الملف أو المجلد..." autocomplete="off" />
+            </label>
+            <label class="queue-filter-label" for="videoFilterSelect">عرض
+              <select id="videoFilterSelect">
+                <option value="all">كل الحالات</option>
+                <option value="ready">جاهز للنشر</option>
+                <option value="published">تم النشر</option>
+                <option value="shorts">Shorts فقط</option>
+                <option value="long">الفيديوهات الطويلة</option>
+              </select>
+            </label>
+            <span id="queueResultCount" class="queue-result-count" aria-live="polite">0 فيديو</span>
           </div>
 
           <!-- Video List Container -->
@@ -189,6 +222,7 @@
           </div>
 
           <div class="auto-control">
+            <p class="automation-note">ℹ️ الفحص الدوري يعمل ما دامت صفحة الاستوديو مفتوحة. مواعيد YouTube المجدولة تُرسل عند بدء الرفع.</p>
             <label class="switch-row">
               <span>تفعيل الفحص والرفع التلقائي</span>
               <input id="autoPublishToggle" type="checkbox" disabled />
@@ -295,7 +329,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <div>
-          <h3 id="clipperModalTitle">✂️ استوديو قص الشورتس المليوني (9:16)</h3>
+          <h3 id="clipperModalTitle">✂️ استوديو قص الشورتس العمودي (9:16)</h3>
           <p id="clipperVideoName" class="muted small"></p>
         </div>
         <button id="closeClipperBtn" class="btn btn-ghost btn-xs" type="button">✕ إغلاق</button>

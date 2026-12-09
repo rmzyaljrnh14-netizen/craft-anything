@@ -19,7 +19,9 @@
     currentPreset: 'all',
     videos: [],
     folders: [],
-    videoEdits: {},
+    videoEdits: loadJsonStorage(localStorage, 'd2yt_video_edits', {}),
+    videoSearch: '',
+    videoFilter: 'all',
     uploadStatus: {}, // fileId -> { status, percent, message, youtubeUrl, studioUrl }
     publishedMap: loadJsonStorage(localStorage, STORAGE_KEYS.PUBLISHED_MAP, {}),
     isUploading: false,
@@ -58,6 +60,13 @@
     loadCustomFolderBtn: document.getElementById('loadCustomFolderBtn'),
     subfoldersRow: document.getElementById('subfoldersRow'),
     videosList: document.getElementById('videosList'),
+    videoSearchInput: document.getElementById('videoSearchInput'),
+    videoFilterSelect: document.getElementById('videoFilterSelect'),
+    queueResultCount: document.getElementById('queueResultCount'),
+    metricTotal: document.getElementById('metricTotal'),
+    metricReady: document.getElementById('metricReady'),
+    metricShorts: document.getElementById('metricShorts'),
+    metricPublished: document.getElementById('metricPublished'),
     channelCardBody: document.getElementById('channelCardBody'),
     autoPublishToggle: document.getElementById('autoPublishToggle'),
     countdownBox: document.getElementById('countdownBox'),
@@ -709,10 +718,10 @@
 
     renderVideos();
     showAlert(
-      `📅 تم توزيع حملة إطلاق ذكية على ${longVideos.length} فيديو رئيسي (ذروة 9:00 م) و ${shortVideos.length} شورتس (مجدولة بعد +12 و +36 و +72 ساعة)!`,
+      `📅 تم إعداد أوقات مقترحة لـ ${longVideos.length} فيديو رئيسي و${shortVideos.length} شورت. راجعها في البطاقات ثم ابدأ الرفع لإرسال الجدولة إلى YouTube.`,
       'success'
     );
-    addLog(`📅 تم تفعيل جدولة حملة الانتشار المليوني لـ ${ready.length} فيديو.`, 'success');
+    addLog(`📅 تم تفعيل إعداد حملة النشر لـ ${ready.length} فيديو.`, 'success');
   }
 
   function autoOptimizeVideoMeta(video) {
@@ -761,11 +770,35 @@
 
     meta.expanded = true;
     renderVideos();
-    showAlert('✨ تم تحسين العنوان والوصف والكلمات المفتاحية والفئة لخوارزمية يوتيوب!', 'success');
+    showAlert('تم تطبيق اقتراحات تحسين العنوان والوصف والكلمات المفتاحية. راجع التفاصيل قبل النشر.', 'success');
     addLog(`✨ تم تحسين إعدادات خوارزمية يوتيوب للفيديو: ${meta.title}`, 'success');
   }
 
+  function updateOverview() {
+    const total = state.videos.length;
+    const published = state.videos.filter((v) => {
+      const status = state.uploadStatus[v.id];
+      return (status && status.status === 'published') || Boolean(state.publishedMap[v.id]);
+    }).length;
+    const shorts = state.videos.filter((v) => v.isShort).length;
+    const values = [
+      [el.metricTotal, total],
+      [el.metricReady, Math.max(0, total - published)],
+      [el.metricShorts, shorts],
+      [el.metricPublished, published]
+    ];
+    values.forEach(([node, value]) => { if (node) node.textContent = String(value); });
+    if (el.queueResultCount) {
+      el.queueResultCount.textContent = `${total} ${total === 1 ? 'فيديو' : 'فيديوهات'}`;
+    }
+  }
+
   function renderVideos() {
+    updateOverview();
+    try {
+      localStorage.setItem('d2yt_video_edits', JSON.stringify(state.videoEdits));
+    } catch { /* Storage may be unavailable or full; keep the in-memory draft. */ }
+
     if (!state.connected) {
       el.videosList.innerHTML = `
         <div class="empty-state">
@@ -788,7 +821,31 @@
       return;
     }
 
-    el.videosList.innerHTML = state.videos
+    const query = String(state.videoSearch || '').trim().toLocaleLowerCase();
+    const visibleVideos = state.videos.filter((v) => {
+      const status = state.uploadStatus[v.id];
+      const isPublished = (status && status.status === 'published') || Boolean(state.publishedMap[v.id]);
+      const searchable = [
+        v.name, v.folderName, v.suggestedTitle, v.extractedMeta && v.extractedMeta.title,
+        state.videoEdits[v.id] && state.videoEdits[v.id].title
+      ].filter(Boolean).join(' ').toLocaleLowerCase();
+      const matchesQuery = !query || searchable.includes(query);
+      const matchesFilter = state.videoFilter === 'all' ||
+        (state.videoFilter === 'ready' && !isPublished) ||
+        (state.videoFilter === 'published' && isPublished) ||
+        (state.videoFilter === 'shorts' && v.isShort) ||
+        (state.videoFilter === 'long' && !v.isShort);
+      return matchesQuery && matchesFilter;
+    });
+    if (el.queueResultCount) {
+      el.queueResultCount.textContent = `عرض ${visibleVideos.length} من ${state.videos.length}`;
+    }
+    if (!visibleVideos.length) {
+      el.videosList.innerHTML = '<div class="empty-state compact-empty"><div class="empty-icon">🔎</div><h3>لا توجد نتائج مطابقة</h3><p class="muted">جرّب كلمة بحث أخرى أو غيّر عامل التصفية.</p></div>';
+      return;
+    }
+
+    el.videosList.innerHTML = visibleVideos
       .map((v) => {
         const meta = getVideoMeta(v);
         const pub = state.publishedMap[v.id];
@@ -842,7 +899,7 @@
         const combinedTitles = Array.from(new Set([...packAltTitles, ...viralIdeas])).slice(0, 6);
         const altTitlesHtml = combinedTitles.length
           ? `<div class="alt-titles-row">
-              <span class="muted small" style="width:100%;">💡 مولّد العناوين المليونية + بدائل A/B (اضغط لتطبيق العنوان فوراً):</span>
+              <span class="muted small" style="width:100%;">💡 اقتراحات عناوين وبدائل A/B (اضغط لتطبيق العنوان فوراً):</span>
               ${combinedTitles
                 .map(
                   (alt) =>
@@ -883,7 +940,7 @@
         const algoChecksHtml = `
           <div class="algo-panel full">
             <div class="algo-panel-head">
-              <strong>🔥 فحص خوارزمية المليون مشاهدة (${algo.score}/100)</strong>
+              <strong>🔥 مؤشر جاهزية المحتوى — تقديري وليس درجة رسمية من يوتيوب (${algo.score}/100)</strong>
               <div class="video-actions">
                 <button type="button" class="btn btn-secondary btn-xs" data-optimize-algo="${escapeHtml(v.id)}">✨ تحسين تلقائي</button>
                 <button type="button" class="btn btn-ghost btn-xs" data-prime-schedule="${escapeHtml(v.id)}">⏰ جدولة ذروة 9:00 م</button>
@@ -1212,6 +1269,13 @@
       addLog('لا توجد فيديوهات جديدة غير منشورة في المجلد الحالي.', 'info');
       return;
     }
+    const immediatePublic = readyVideos.filter((v) => {
+      const meta = getVideoMeta(v);
+      return meta.privacyStatus === 'public' && !meta.publishAt;
+    });
+    if (immediatePublic.length && !window.confirm(`سيتم رفع ${readyVideos.length} فيديو، ومنها ${immediatePublic.length} فيديو سيصبح عاماً فور اكتمال المعالجة. هل تريد المتابعة؟`)) {
+      return;
+    }
 
     state.isUploading = true;
     el.publishAllBtn.disabled = true;
@@ -1363,6 +1427,18 @@
 
     el.refreshVideosBtn.addEventListener('click', () => loadVideos(state.currentFolderId));
     el.publishAllBtn.addEventListener('click', publishAllReadyVideos);
+    if (el.videoSearchInput) {
+      el.videoSearchInput.addEventListener('input', () => {
+        state.videoSearch = el.videoSearchInput.value;
+        renderVideos();
+      });
+    }
+    if (el.videoFilterSelect) {
+      el.videoFilterSelect.addEventListener('change', () => {
+        state.videoFilter = el.videoFilterSelect.value;
+        renderVideos();
+      });
+    }
 
     // Video card actions (delegation)
     el.videosList.addEventListener('click', async (e) => {
@@ -1429,6 +1505,8 @@
         const vidId = pubBtn.dataset.publishOne;
         const vid = state.videos.find((v) => v.id === vidId);
         if (!vid) return;
+        const meta = getVideoMeta(vid);
+        if (meta.privacyStatus === 'public' && !meta.publishAt && !window.confirm('هذا الفيديو مضبوط على عام وسيظهر للجمهور فور معالجة YouTube له. هل تريد بدء الرفع؟')) return;
         state.isUploading = true;
         el.publishAllBtn.disabled = true;
         try {
@@ -1458,6 +1536,7 @@
       if (!vid) return;
       const meta = getVideoMeta(vid);
       meta[field] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+      try { localStorage.setItem('d2yt_video_edits', JSON.stringify(state.videoEdits)); } catch { /* Keep draft in memory if storage is unavailable. */ }
       if (field === 'title') {
         const titleNode = editor.closest('.video-card').querySelector('.video-title');
         if (titleNode) titleNode.textContent = meta.title || vid.suggestedTitle;
