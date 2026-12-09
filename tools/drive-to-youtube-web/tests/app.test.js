@@ -145,6 +145,11 @@ test('HTTP server serves RTL UI, health defaults, OAuth config, and OAuth redire
     const studioScript = await studioResp.text();
     assert.ok(studioScript.includes('function getPublishPreflight'));
     assert.ok(studioScript.includes('لم يبدأ الرفع'));
+    const stylesResp = await fetch(`${baseUrl}/styles.css`);
+    assert.equal(stylesResp.status, 200);
+    const styles = await stylesResp.text();
+    assert.ok(styles.includes('@media (max-width: 760px)'));
+    assert.ok(styles.includes('safe-area-inset-bottom'));
 
     // 2. Health endpoint
     const healthResp = await fetch(`${baseUrl}/api/health`);
