@@ -1,0 +1,12 @@
+{
+  "name": "naqsh-ink-render-tools",
+  "private": true,
+  "type": "module",
+  "description": "Optional Node helper that rasterises assets/hand/hand.svg to a PNG (resvg). The renderer itself is Python.",
+  "scripts": {
+    "hand": "node assets/hand/render_hand.mjs"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}

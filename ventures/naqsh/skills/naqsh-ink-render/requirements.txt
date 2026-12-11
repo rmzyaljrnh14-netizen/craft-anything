@@ -1,0 +1,9 @@
+# naqsh-ink-render — Python rendering engine
+# Arabic shaping: HarfBuzz (the same engine browsers use)
+uharfbuzz>=0.37
+# glyph outlines
+fonttools>=4.47
+# raster + compositing (RGBA layers, pieslice fill, LANCZOS)
+Pillow>=10.1
+# board noise + alpha maths
+numpy>=1.26

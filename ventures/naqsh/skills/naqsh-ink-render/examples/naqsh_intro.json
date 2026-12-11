@@ -1,0 +1,393 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "board": {
+    "bg": "#f7f4ec",
+    "frame": "#e4dccb",
+    "ink": "#1b232a",
+    "accent": "#d9532e",
+    "gold": "#c9962c",
+    "scale": 1.25,
+    "handScale": 0.42
+  },
+  "fonts": {
+    "title": "title",
+    "body": "body",
+    "read": "read"
+  },
+  "scenes": [
+    {
+      "id": "open",
+      "dur": 7.2,
+      "cam": [
+        {
+          "t": 0.0,
+          "zoom": 1.027,
+          "x": 0.5,
+          "y": 0.5
+        },
+        {
+          "t": 7.2,
+          "zoom": 1.0,
+          "x": 0.5,
+          "y": 0.493
+        }
+      ],
+      "elements": [
+        {
+          "type": "text",
+          "text": "نقش",
+          "x": 0.5,
+          "y": 0.4,
+          "size": 360,
+          "font": "title",
+          "align": "center",
+          "at": 0.5,
+          "draw": 2.6,
+          "fillAt": 3.3,
+          "fillDur": 0.9,
+          "color": "#1b232a",
+          "handScale": 0.46,
+          "style": "ink"
+        },
+        {
+          "type": "text",
+          "text": "أفكارٌ تُرسم… لا تُقال",
+          "x": 0.5,
+          "y": 0.62,
+          "size": 78,
+          "font": "body",
+          "align": "center",
+          "at": 4.6,
+          "draw": 1.6,
+          "fillAt": 6.0,
+          "fillDur": 0.35,
+          "color": "#33362e",
+          "style": "solid"
+        },
+        {
+          "type": "icon",
+          "name": "underline",
+          "x": 0.5,
+          "y": 0.68,
+          "size": 300,
+          "at": 6.35,
+          "color": "#d9532e",
+          "width": 9
+        }
+      ]
+    },
+    {
+      "id": "idea",
+      "dur": 8.4,
+      "cam": [
+        {
+          "t": 0.0,
+          "zoom": 1.0,
+          "x": 0.5,
+          "y": 0.5
+        },
+        {
+          "t": 4.2,
+          "zoom": 1.072,
+          "x": 0.43,
+          "y": 0.458
+        },
+        {
+          "t": 8.4,
+          "zoom": 1.045,
+          "x": 0.542,
+          "y": 0.528
+        }
+      ],
+      "elements": [
+        {
+          "type": "icon",
+          "name": "bulb",
+          "x": 0.17,
+          "y": 0.24,
+          "size": 310,
+          "at": 0.4,
+          "color": "#1b232a"
+        },
+        {
+          "type": "text",
+          "text": "كلُّ فيديو يبدأ بفكرة",
+          "x": 0.56,
+          "y": 0.23,
+          "size": 130,
+          "font": "title",
+          "align": "center",
+          "at": 1.5,
+          "draw": 2.2,
+          "fillAt": 3.4,
+          "fillDur": 0.5,
+          "style": "ink"
+        },
+        {
+          "type": "path",
+          "points": [
+            [
+              0.2,
+              0.34
+            ],
+            [
+              0.26,
+              0.4
+            ],
+            [
+              0.34,
+              0.31
+            ]
+          ],
+          "width": 7,
+          "at": 3.9,
+          "color": "#d9532e"
+        },
+        {
+          "type": "icon",
+          "name": "arrow-curve",
+          "x": 0.32,
+          "y": 0.5,
+          "size": 405,
+          "at": 4.3,
+          "color": "#c9962c"
+        },
+        {
+          "type": "text",
+          "text": "ثم نشكِّل السيناريو",
+          "x": 0.55,
+          "y": 0.66,
+          "size": 108,
+          "font": "body",
+          "align": "center",
+          "at": 5.3,
+          "draw": 1.7,
+          "fillAt": 6.8,
+          "fillDur": 0.4,
+          "color": "#33362e",
+          "style": "solid"
+        }
+      ]
+    },
+    {
+      "id": "draw",
+      "dur": 8.8,
+      "cam": [
+        {
+          "t": 0.0,
+          "zoom": 1.009,
+          "x": 0.5,
+          "y": 0.507
+        },
+        {
+          "t": 8.8,
+          "zoom": 1.054,
+          "x": 0.5,
+          "y": 0.486
+        }
+      ],
+      "elements": [
+        {
+          "type": "text",
+          "text": "ثم نرسمها بخط اليد",
+          "x": 0.5,
+          "y": 0.2,
+          "size": 92,
+          "font": "title",
+          "align": "center",
+          "at": 0.4,
+          "draw": 2.0,
+          "fillAt": 2.9,
+          "fillDur": 0.5,
+          "style": "ink"
+        },
+        {
+          "type": "image",
+          "src": "demo_storyboard.png",
+          "w": 620,
+          "x": 0.2,
+          "y": 0.36,
+          "at": 3.6,
+          "rows": 26
+        },
+        {
+          "type": "icon",
+          "name": "check",
+          "x": 0.86,
+          "y": 0.78,
+          "size": 78,
+          "at": 6.4,
+          "color": "#2e7d5b"
+        },
+        {
+          "type": "text",
+          "text": "خطٌّ حقيقي، لا قوالب",
+          "x": 0.44,
+          "y": 0.84,
+          "size": 91,
+          "font": "body",
+          "align": "center",
+          "at": 6.7,
+          "draw": 1.2,
+          "fillAt": 7.7,
+          "fillDur": 0.3,
+          "color": "#33362e",
+          "style": "solid"
+        }
+      ]
+    },
+    {
+      "id": "motion",
+      "dur": 8.0,
+      "cam": [
+        {
+          "t": 0.0,
+          "zoom": 1.0,
+          "x": 0.472,
+          "y": 0.5175000000000001
+        },
+        {
+          "t": 8.0,
+          "zoom": 1.09,
+          "x": 0.5175000000000001,
+          "y": 0.4825
+        }
+      ],
+      "elements": [
+        {
+          "type": "text",
+          "text": "حركةٌ طبيعية…",
+          "x": 0.42,
+          "y": 0.24,
+          "size": 136,
+          "font": "title",
+          "align": "center",
+          "at": 0.3,
+          "draw": 1.8,
+          "fillAt": 2.5,
+          "fillDur": 0.5,
+          "style": "ink"
+        },
+        {
+          "type": "text",
+          "text": "تتبع القلم لا الصورة",
+          "x": 0.58,
+          "y": 0.42,
+          "size": 102,
+          "font": "body",
+          "align": "center",
+          "at": 3.0,
+          "draw": 1.4,
+          "fillAt": 4.4,
+          "fillDur": 0.35,
+          "color": "#33362e",
+          "style": "solid"
+        },
+        {
+          "type": "path",
+          "points": [
+            [
+              0.22,
+              0.64
+            ],
+            [
+              0.34,
+              0.58
+            ],
+            [
+              0.46,
+              0.66
+            ],
+            [
+              0.58,
+              0.58
+            ],
+            [
+              0.7,
+              0.66
+            ],
+            [
+              0.8,
+              0.6
+            ]
+          ],
+          "width": 8,
+          "smooth": 1,
+          "at": 4.8,
+          "color": "#d9532e"
+        },
+        {
+          "type": "icon",
+          "name": "chart-up",
+          "x": 0.3,
+          "y": 0.82,
+          "size": 297,
+          "at": 6.2,
+          "color": "#2e7d5b"
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "dur": 7.6,
+      "cam": [
+        {
+          "t": 0.0,
+          "zoom": 1.063,
+          "x": 0.5,
+          "y": 0.5
+        },
+        {
+          "t": 7.6,
+          "zoom": 1.0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "elements": [
+        {
+          "type": "text",
+          "text": "قناة نقش",
+          "x": 0.5,
+          "y": 0.4,
+          "size": 220,
+          "font": "title",
+          "align": "center",
+          "at": 0.5,
+          "draw": 2.2,
+          "fillAt": 2.9,
+          "fillDur": 0.7,
+          "style": "ink"
+        },
+        {
+          "type": "text",
+          "text": "اشترك… وشاهد الفكرة ترتسم",
+          "x": 0.5,
+          "y": 0.58,
+          "size": 66,
+          "font": "body",
+          "align": "center",
+          "at": 3.8,
+          "draw": 1.5,
+          "fillAt": 5.4,
+          "fillDur": 0.35,
+          "color": "#33362e",
+          "style": "solid"
+        },
+        {
+          "type": "icon",
+          "name": "underline",
+          "x": 0.5,
+          "y": 0.66,
+          "size": 340,
+          "at": 5.6,
+          "color": "#c9962c",
+          "width": 9
+        }
+      ]
+    }
+  ],
+  "pages": 5
+}

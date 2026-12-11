@@ -23,3 +23,7 @@ build/
 output/
 assets/fonts/*.ttf
 __pycache__/
+
+# naqsh render output (trace cache lives with the scripts)
+ventures/naqsh/**/scripts/build/
+ventures/naqsh/**/node_modules/
